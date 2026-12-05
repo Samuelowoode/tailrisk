@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: tailrisk
+    runtime: node
+    buildCommand: ""
+    startCommand: node server.js
+    plan: free
+    envVars:
+      - key: COINGECKO_PLAN
+        value: pro
+      - key: COINGECKO_API_KEY
+        sync: false

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TailRisk — Long-tail cross-market screener</title>
+<meta name="description" content="Screen, compare and risk-check long-tail assets on Solana plus tokenized stocks, ETFs and commodities, using live CoinGecko API data.">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="logo">Tail<span>Risk</span></div>
+  <div class="tagline">Long-tail cross-market screener &middot; Trading &amp; Financial Markets track</div>
+  <div class="tickers" id="tickers">
+    <span class="ticker">SOL <b id="sol-price">&mdash;</b> <span id="sol-change"></span></span>
+    <span class="ticker">BTC <b id="btc-price">&mdash;</b> <span id="btc-change"></span></span>
+    <span class="muted small" id="data-stamp">Loading live prices&hellip;</span>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>Screener</h2>
+    <p class="muted">Live data only, from the CoinGecko API. If an API call fails you will see an honest error, never invented numbers. Click any row to open its detail, risk and backtest panels below.</p>
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="rwa">Tokenized RWAs <span class="count" id="count-rwa"></span></button>
+      <button class="tab" data-tab="pools">Solana Pools <span class="count" id="count-pools"></span></button>
+      <button class="tab" data-tab="coins">Top Coins <span class="count" id="count-coins"></span></button>
+    </div>
+    <div class="filters">
+      <label>Search
+        <input id="f-search" type="search" placeholder="Name or symbol&hellip;" autocomplete="off">
+      </label>
+      <label id="wrap-asset-type">Asset type
+        <select id="f-type"><option value="">All types</option></select>
+      </label>
+      <label id="wrap-min-liq">Min liquidity (USD)
+        <input id="f-minliq" type="number" min="0" placeholder="e.g. 10000">
+      </label>
+      <label>Min 24h volume (USD)
+        <input id="f-minvol" type="number" min="0" placeholder="e.g. 100000">
+      </label>
+      <label>24h change min %
+        <input id="f-chmin" type="number" placeholder="e.g. -20">
+      </label>
+      <label>24h change max %
+        <input id="f-chmax" type="number" placeholder="e.g. 50">
+      </label>
+      <button id="f-clear" class="ghost">Clear filters</button>
+    </div>
+    <div id="lookup" hidden>
+      <label class="small muted">Coin lookup (CoinGecko search) — add any coin to the detail view:
+        <span style="display:flex;gap:8px;margin-top:4px">
+          <input id="lookup-q" type="search" placeholder="e.g. solana, bonk, jito&hellip;" style="flex:1">
+          <button id="lookup-go" class="primary">Look up</button>
+        </span>
+      </label>
+      <div class="lookup-results" id="lookup-results"></div>
+    </div>
+    <div id="table-error"></div>
+    <div class="tablewrap"><table id="screener">
+      <thead id="screener-head"></thead>
+      <tbody id="screener-body"><tr><td colspan="7" class="muted">Loading&hellip;</td></tr></tbody>
+    </table></div>
+    <p class="muted small" id="table-meta"></p>
+    <p class="muted small">Source: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> &middot; Pool data via CoinGecko Onchain / GeckoTerminal (same CoinGecko data). Prices are indicative market data, not financial advice.</p>
+  </section>
+
+  <section class="card" id="detail" hidden>
+    <h2 id="detail-title">Asset detail</h2>
+    <div id="detail-error"></div>
+    <div class="stats" id="detail-stats"></div>
+    <div class="ranges" id="chart-ranges">
+      <span class="muted small" style="align-self:center">Chart range:</span>
+      <button class="range" data-days="30">30d</button>
+      <button class="range" data-days="90">90d</button>
+      <button class="range" data-days="180">180d</button>
+    </div>
+    <div id="detail-chart"></div>
+    <p class="muted small" id="chart-source"></p>
+    <div>
+      <button id="add-compare" class="primary">+ Add to compare (max 3)</button>
+      <span class="muted small" id="compare-hint"></span>
+    </div>
+
+    <h3>Risk panel</h3>
+    <p class="muted small">Computed from the real historical prices shown above. Informational only — not financial advice.</p>
+    <div id="risk-panel"></div>
+
+    <h3>Backtester — paper trading only</h3>
+    <p class="muted small">Simulated on the same real historical prices. No fees, no slippage, trades execute at the daily close. Past performance is not a predictor of future results.</p>
+    <div class="filters">
+      <label>Strategy
+        <select id="bt-strategy">
+          <option value="sma">SMA crossover</option>
+          <option value="momentum">Momentum (hold when rising)</option>
+        </select>
+      </label>
+      <label>Short / lookback (days)
+        <input id="bt-short" type="number" min="2" max="90" value="10">
+      </label>
+      <label>Long SMA (days)
+        <input id="bt-long" type="number" min="5" max="180" value="30">
+      </label>
+      <label>Starting capital (USD)
+        <input id="bt-capital" type="number" min="100" value="1000">
+      </label>
+      <button id="bt-run" class="primary">Run backtest</button>
+    </div>
+    <div id="backtest-result"></div>
+  </section>
+
+  <section class="card" id="compare-card" hidden>
+    <h2>Compare — normalised to 100</h2>
+    <div class="compare-tray" id="compare-tray"></div>
+    <div id="compare-chart"></div>
+    <p class="muted small">Each series is rebased to 100 at its first point in the selected range, so assets with very different prices can be compared on one chart. Data: CoinGecko API.</p>
+  </section>
+
+  <section class="card">
+    <h2>Endpoints used</h2>
+    <p class="muted small">Every number on this page is traceable to one of these live CoinGecko API endpoints (proxied server-side under <code>/api/*</code>, cached for 60 seconds). No mock data anywhere.</p>
+    <ul class="endpoints small">
+      <li><code>GET /simple/price?ids=solana,bitcoin</code> — header SOL / BTC prices and 24h change.</li>
+      <li><code>GET /rwas/markets</code> — tokenized stocks, ETFs and commodities: price, market cap, 24h volume and change.</li>
+      <li><code>GET /rwas/list</code> — full catalogue of tokenized assets (asset types).</li>
+      <li><code>GET /rwas/{id}/market_chart</code> — RWA history. Requires a CoinGecko Basic plan or above; without a key the app says so instead of charting invented data.</li>
+      <li><code>GET /onchain/networks/solana/trending_pools</code> — trending Solana pools: price, 24h change, volume, FDV, liquidity.</li>
+      <li><code>GET /onchain/networks/solana/new_pools</code> — newest Solana pools.</li>
+      <li><code>GET /onchain/networks/solana/pools/{pool_address}</code> — pool detail: reserves, locked liquidity, transactions.</li>
+      <li><code>GET /onchain/networks/solana/pools/{pool_address}/ohlcv/day</code> — daily OHLCV used for pool charts, risk and backtests. Served via GeckoTerminal when no API key is set, because CoinGecko's onchain pool detail/OHLCV return 401 keyless.</li>
+      <li><code>GET /coins/markets?vs_currency=usd&amp;order=market_cap_desc</code> — top coins by market cap.</li>
+      <li><code>GET /coins/{id}/market_chart</code> — coin price history for charts, risk and backtests.</li>
+      <li><code>GET /search?query=</code> — coin lookup by name or symbol.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>TailRisk — built from scratch for the Superteam Earn “Long Tail: CoinGecko API Hackathon on Solana”, Trading &amp; Financial Markets track (build window 1–15 Dec 2026). All market data is live from the <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>. Nothing here is financial advice.</p>
+</footer>
+
+<script src="/app.js"></script>
+</body>
+</html>
